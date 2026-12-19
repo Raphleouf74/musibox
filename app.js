@@ -694,7 +694,7 @@ $('pubForm').addEventListener('submit', async (e) => {
     }, { base: OIFEEL.api, headers: { Authorization: `Bearer ${acc.token}` } });
     hideModal($('pubModal'));
     $('pubText').value = '';
-    toast('Published to oifeel. 🎉', 'View post', () => window.open(`${OIFEEL.api}/p/${encodeURIComponent(post.id)}`, '_blank', 'noopener'));
+    toast('Published to oifeel. 🎉', 'View post', () => window.open(`https://oifeel.netlify.app/app/#post-${encodeURIComponent(post.id)}`, '_blank', 'noopener'));
   } catch (error) {
     if (error.status === 401) {
       clearSession(); showPublishStep(null);
@@ -731,7 +731,7 @@ $('importForm').addEventListener('submit', async (e) => {
   const lines = $('importText').value.split('\n').map((l) => l.trim()).filter(Boolean);
   const out = $('importResult'); out.textContent = '';
   if (!lines.length) return;
-  if (lines.length > 50) { out.textContent = 'Please import 50 songs or fewer at a time.'; return; }
+  if (lines.length > 150) { out.textContent = 'Please import 150 songs or fewer at a time.'; return; }
   const btn = $('importSubmit'); btn.disabled = true; btn.textContent = 'Searching…';
   try {
     const data = await apiPost('/api/import', { lines });

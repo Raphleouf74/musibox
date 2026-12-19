@@ -728,12 +728,17 @@ button {
   bottom: 25px;
   width: min(650px, calc(100% - 24px));
 }
+#player:hover img {
+  width: 54px;
+  height: 54px;
+}
 #player[hidden] {
   display: none;
 }
 #player img {
   width: 44px;
   height: 44px;
+  transition: all 0.2s ease-in-out;
   border-radius: 10px;
   object-fit: cover;
   background: var(--accent-soft);
@@ -741,6 +746,27 @@ button {
 .p-meta {
   flex: 1;
   min-width: 0;
+  transition: all 0.2s ease-in-out;
+}
+#pTitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 500;
+  transition: all 0.2s ease-in-out;
+}
+#pArtist {
+  transition: all 0.2s ease-in-out;
+  font-size: 12px;
+}
+#player:hover #pArtist {
+  font-size: 15px;
+}
+
+#player:hover #pTitle {
+  font-size: 15px;
 }
 .p-controls {
   display: flex;

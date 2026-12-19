@@ -30,7 +30,7 @@ async function resolveLine(line) {
 
 export async function importLines(lines) {
   if (!Array.isArray(lines) || !lines.length) throw fail(400, 'Paste at least one song');
-  if (lines.length > 50) throw fail(400, 'Please import 50 songs or fewer at a time');
+  if (lines.length > 150) throw fail(400, 'Please import 150 songs or fewer at a time');
   if (!lines.every((l) => typeof l === 'string' && l.length <= 300)) throw fail(400, 'Invalid lines');
   const results = await music.mapLimit(lines, 4, (l) => resolveLine(l).catch(() => ({ line: l, status: 'missing', reason: 'error' })));
   // `tracks` / `missing` are kept for older versions of the app
