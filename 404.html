@@ -1,164 +1,277 @@
-<!DOCTYPE html>
-<html lang="fr">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>404 Error</title>
-        <style>
-            @font-face {
-                font-family: "DM Sans";
-                src: url("/app/fonts/DMSans-VariableFont_opsz\,wght.ttf") format("truetype");
-                font-weight: 800;
-                font-style: normal;
-            }
-            :root {
-                --bg: #111111;
-                --bg-2: #0a0a0a;
-                --bg-3: #1a1a1a;
-                --border: rgba(255, 255, 255, 0.08);
-                --accent: #5f95b9;
-                --accent-glow: rgba(95, 149, 185, 0.25);
-                --text: #ffffff;
-                --muted: #aaaaaa;
-                --radius: 8px;
-            }
-
-            * {
-                box-sizing: border-box;
-            }
-
-            html, body {
-                height: 100%;
-                margin: 0;
-            }
-
-            body {
-                font-family: "DM Sans", sans-serif;
-                background: radial-gradient(circle at 50% 0%, var(--bg-3) 0%, var(--bg-2) 55%, var(--bg) 100%);
-                color: var(--text);
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                padding: 24px;
-            }
-
-            .card {
-                width: 100%;
-                max-width: 1000px;
-                text-align: center;
-                display: flex;
-                flex-direction: column;
-                align-items: center;
-                gap: 18px;
-            }
-
-            .logo {
-                position: fixed;
-                top: 20px;
-                left: 20px;
-                height: 150px;
-                border-radius: 10px;
-                object-fit: contain;
-                opacity: 0.95;
-            }
-
-            .emoji {
-                font-size: 7.5rem;
-                line-height: 1;
-                filter: drop-shadow(0 0 24px var(--accent-glow));
-            }
-
-            h1 {
-                width: 100%;
-                margin: 0;
-                font-size: 10rem;
-                font-weight: 700;
-                letter-spacing: -0.03em;
-                background: linear-gradient(135deg, var(--text) 0%, var(--accent) 100%);
-                -webkit-background-clip: text;
-                background-clip: text;
-                color: transparent;
-            }
-
-            h2 {
-                width: 100%;
-                margin: 0;
-                font-size: 2.5rem;
-                font-weight: 600;
-            }
-
-            p {
-                width: 100%;
-                margin: 0;
-                color: var(--muted);
-                font-size: 2rem;
-                line-height: 1.5;
-                
-            }
-
-            .home-link {
-                margin-top: 8px;
-                display: inline-flex;
-                align-items: center;
-                gap: 8px;
-                padding: 12px 24px;
-                border-radius: 999px;
-                background: var(--accent);
-                color: #fff;
-                text-decoration: none;
-                font-weight: 600;
-                font-size: 0.95rem;
-                box-shadow: 0 8px 24px var(--accent-glow);
-                transition: transform 0.15s ease, box-shadow 0.15s ease;
-            }
-
-            .home-link:hover {
-                transform: translateY(-2px) scale(1.1);
-                box-shadow: 0 10px 28px var(--accent-glow);
-            }
-
-            .home-link:active {
-                transform: translateY(0);
-            }
-
-            .home-link svg {
-                width: 16px;
-                height: 16px;
-            }
-
-            .brand {
-                margin-top: 28px;
-                font-size: 0.8rem;
-                color: var(--muted);
-                letter-spacing: 0.02em;
-            }
-
-            .brand strong {
-                color: var(--text);
-            }
-        </style>
-    </head>
-    <body>
-        <div class="card">
-            <p>Musibox</p>
-            <span class="emoji">._.</span>
-            <h1>404</h1>
-            <h2>uh, you lost your path</h2>
-            <p>the requested page could not be found or doesn't exist.</p>
-            <a class="home-link" href="/">
-                <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2.2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                >
-                    <path d="M3 11.5 12 4l9 7.5"/>
-                    <path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9"/>
-                </svg>
-                back to home
-            </a>
-        </div>
-    </body>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Page not found · Musibox</title>
+    <meta name="theme-color" content="#4a3cf7" />
+    <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Inter:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      try {
+        // same theme choice as the app
+        const t = localStorage.getItem("musicbox:theme");
+        if (
+          t === "dark" ||
+          (!t && matchMedia("(prefers-color-scheme: dark)").matches)
+        )
+          document.documentElement.classList.add("dark");
+      } catch {}
+    </script>
+    <style>
+      :root {
+        --bg: #f3f2fb;
+        --ink: #16142e;
+        --muted: #6c6a86;
+        --accent: #4a3cf7;
+        --pop: #ff4f81;
+        --soft: rgb(74 60 247 / 10%);
+        --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+        --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      :root.dark {
+        --bg: #0c0b1c;
+        --ink: #f3f2ff;
+        --muted: #9a98b8;
+        --accent: #7b6fff;
+        --pop: #ff6b97;
+        --soft: rgb(140 130 255 / 14%);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          400 16px/1.5 Inter,
+          system-ui,
+          sans-serif;
+        overflow: hidden;
+      }
+      body::before {
+        content: "";
+        position: fixed;
+        inset: -20%;
+        z-index: -1;
+        background:
+          radial-gradient(
+            38% 34% at 18% 18%,
+            color-mix(in srgb, var(--accent) 24%, transparent),
+            transparent 70%
+          ),
+          radial-gradient(
+            34% 30% at 82% 26%,
+            color-mix(in srgb, var(--pop) 17%, transparent),
+            transparent 70%
+          );
+        animation: drift 30s ease-in-out infinite alternate;
+      }
+      @keyframes drift {
+        to {
+          transform: translate3d(4%, 3%, 0) scale(1.08) rotate(3deg);
+        }
+      }
+      main {
+        display: grid;
+        justify-items: center;
+        gap: 10px;
+        text-align: center;
+        animation: rise 0.8s var(--ease) backwards;
+      }
+      @keyframes rise {
+        from {
+          opacity: 0;
+          transform: translateY(24px);
+        }
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font:
+          800 22px "Bricolage Grotesque",
+          system-ui,
+          sans-serif;
+        letter-spacing: -0.02em;
+        color: var(--ink);
+        text-decoration: none;
+      }
+      .mark {
+        display: flex;
+        align-items: flex-end;
+        gap: 3px;
+        width: 30px;
+        height: 30px;
+        padding: 7px;
+        border-radius: 10px;
+        background: var(--accent);
+      }
+      .mark i {
+        flex: 1;
+        height: 100%;
+        border-radius: 2px;
+        background: #fff;
+        transform-origin: bottom;
+        animation: eq 0.9s ease-in-out infinite;
+      }
+      .mark i:nth-child(2) {
+        animation-delay: -0.3s;
+      }
+      .mark i:nth-child(3) {
+        animation-delay: -0.6s;
+      }
+      @keyframes eq {
+        0%,
+        100% {
+          transform: scaleY(0.3);
+        }
+        50% {
+          transform: scaleY(1);
+        }
+      }
+      .num {
+        display: flex;
+        align-items: center;
+        gap: clamp(4px, 2vw, 16px);
+        margin: 22px 0 4px;
+        font:
+          800 clamp(5.5rem, 22vw, 11rem)/1 "Bricolage Grotesque",
+          system-ui,
+          sans-serif;
+        letter-spacing: -0.05em;
+      }
+      .record {
+        width: 0.78em;
+        height: 0.78em;
+        border-radius: 50%;
+        flex: none;
+        background: radial-gradient(
+          circle,
+          var(--bg) 0 9%,
+          var(--pop) 10% 22%,
+          #1b1936 23% 100%
+        );
+        box-shadow:
+          inset 0 0 0 0.02em rgb(255 255 255 / 12%),
+          0 0.06em 0.2em rgb(0 0 0 / 30%);
+        animation: spin 6s linear infinite;
+        position: relative;
+      }
+      .record::after {
+        content: "";
+        position: absolute;
+        inset: 8%;
+        border-radius: 50%;
+        background: repeating-radial-gradient(
+          circle,
+          transparent 0 0.03em,
+          rgb(255 255 255 / 7%) 0.03em 0.035em
+        );
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      h1 {
+        margin: 0;
+        font:
+          700 clamp(1.4rem, 4vw, 2rem)/1.2 "Bricolage Grotesque",
+          system-ui,
+          sans-serif;
+        letter-spacing: -0.02em;
+      }
+      p {
+        margin: 0;
+        max-width: 34ch;
+        color: var(--muted);
+      }
+      a.home {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 18px;
+        height: 46px;
+        padding: 0 22px;
+        border-radius: 999px;
+        background: var(--accent);
+        color: #fff;
+        text-decoration: none;
+        font:
+          600 15px "Bricolage Grotesque",
+          system-ui,
+          sans-serif;
+        box-shadow:
+          0 6px 18px color-mix(in srgb, var(--accent) 35%, transparent),
+          inset 0 1px 0 rgb(255 255 255 / 25%);
+        transition:
+          transform 0.35s var(--spring),
+          box-shadow 0.25s;
+      }
+      a.home:hover {
+        transform: translateY(-2px);
+        box-shadow:
+          0 10px 26px color-mix(in srgb, var(--accent) 45%, transparent),
+          inset 0 1px 0 rgb(255 255 255 / 25%);
+      }
+      a.home:active {
+        transform: scale(0.95);
+      }
+      a.home svg {
+        width: 18px;
+        height: 18px;
+      }
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 3px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <a class="brand" href="/"
+        ><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span
+        >Musibox</a
+      >
+      <div class="num" aria-hidden="true">
+        <span>4</span><span class="record"></span><span>4</span>
+      </div>
+      <h1>This track isn’t on the playlist</h1>
+      <p>The page you’re looking for doesn’t exist, or the link has expired.</p>
+      <a class="home" href="/">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M3 11.5 12 4l9 7.5" />
+          <path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9" />
+        </svg>
+        Back to Musibox
+      </a>
+    </main>
+  </body>
 </html>

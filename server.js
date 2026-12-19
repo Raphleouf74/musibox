@@ -6,6 +6,7 @@ import * as shares from './services/shares.js';
 import * as lastfm from './services/lastfm.js';
 import * as importer from './services/importer.js';
 import * as accounts from './services/accounts.js';
+import * as og from './services/og.js';
 
 const app = express();
 app.set('trust proxy', 1); // behind Render's proxy, so req.ip is the visitor
@@ -127,6 +128,32 @@ app.put('/api/me/playlists', route((req) => {
   return accounts.putLists(req);
 }));
 
+// ---- Link previews: a small JSON card + a 1200x630 cover mosaic (used by the Netlify edge function) ----
+app.get('/api/playlists/:id/preview', route(async (req) => {
+  if (limited(`peek:${req.ip}`, 300, 60 * 60e3)) throw shares.fail(429, 'Too many requests');
+  const p = await shares.peekShare(req.params.id);
+  const covers = p.protected ? [] : (await music.tracks(p.trackIds)).map((t) => t.cover).filter(Boolean);
+  return { name: p.name, count: p.count, protected: p.protected, covers };
+}));
+app.get('/og/:id.jpg', async (req, res) => {
+  try {
+    if (limited(`og:${req.ip}`, 300, 60 * 60e3)) return res.sendStatus(429);
+    let covers = [];
+    if (req.params.id !== 'default') {
+      try {
+        const p = await shares.peekShare(req.params.id);
+        if (!p.protected) covers = (await music.tracks(p.trackIds)).map((t) => t.cover).filter(Boolean);
+      } catch { /* expired or unknown: the default card is used */ }
+    }
+    const image = await og.render(req.params.id, covers);
+    if (!image) return covers[0] ? res.redirect(covers[0]) : res.sendStatus(404); // sharp isn't installed
+    res.set({ 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=3600' }).send(image);
+  } catch (err) {
+    console.error('[OG]', err.message);
+    res.sendStatus(502);
+  }
+});
+
 app.use('/api', (req, res) => {
   res.status(404).json({
     error: 'API route not found',
@@ -143,7 +170,8 @@ app.use('/api', (req, res) => {
       'POST /api/playlists/:id/open',
       'POST /api/import',
       'GET /api/capabilities',
-      'GET|PUT /api/me/playlists'
+      'GET|PUT /api/me/playlists',
+      'GET /api/playlists/:id/preview'
     ]
   });
 });

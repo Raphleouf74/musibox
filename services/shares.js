@@ -59,3 +59,13 @@ export async function openShare(id, password = '') {
   }
   return { name: doc.name, tracks: await music.tracks(doc.trackIds), expiresAt: doc.expiresAt || null };
 }
+
+// What a link preview (WhatsApp, Discord...) may show. Password-protected playlists reveal nothing.
+export async function peekShare(id) {
+  const gone = () => fail(404, 'Playlist not found or expired');
+  if (!/^[A-Za-z0-9]{4,16}$/.test(id)) throw gone();
+  const doc = await (await playlists()).findOne({ _id: id });
+  if (!doc || (doc.expiresAt && doc.expiresAt < new Date())) throw gone();
+  if (doc.pw) return { name: 'Private playlist', count: doc.trackIds.length, protected: true, trackIds: [] };
+  return { name: doc.name, count: doc.trackIds.length, protected: false, trackIds: doc.trackIds.slice(0, 4) };
+}

@@ -69,9 +69,17 @@ function toast(msg, actionLabel, onAction) {
 }
 
 // ---------- Rendering ----------
+const svgIcon = (inner, stroke) => `<svg viewBox="0 0 24 24" aria-hidden="true" ${stroke ? 'fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"' : 'fill="currentColor"'}>${inner}</svg>`;
+const ICON = { // fixed strings, never built from song data
+  play: svgIcon('<path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z"/>'),
+  pause: svgIcon('<rect x="6.5" y="5" width="4" height="14" rx="1.3"/><rect x="13.5" y="5" width="4" height="14" rx="1.3"/>'),
+  add: svgIcon('<path d="M12 5v14M5 12h14"/>', true),
+  remove: svgIcon('<path d="M6 6l12 12M18 6 6 18"/>', true)
+};
 function trackRow(t, { action, onAction }) {
   const li = document.createElement('li');
-  li.className = 'track';
+  li.className = 'track' + (playingId === t.id ? ' is-playing' : '');
+  li.dataset.tid = t.id;
 
   const img = document.createElement('img');
   img.src = t.cover || ''; img.alt = ''; img.loading = 'lazy'; img.draggable = false;
@@ -83,22 +91,30 @@ function trackRow(t, { action, onAction }) {
 
   const play = document.createElement('button');
   play.className = 'icon' + (playingId === t.id ? ' playing' : '');
-  play.textContent = playingId === t.id ? '❚❚' : '▶';
+  play.innerHTML = playingId === t.id ? ICON.pause : ICON.play;
   play.setAttribute('aria-label', `Preview ${t.title}`);
   play.onclick = () => togglePreview(t);
 
   const act = document.createElement('button');
   act.className = 'icon ' + action;
-  act.textContent = action === 'add' ? '+' : '×';
+  act.innerHTML = action === 'add' ? ICON.add : ICON.remove;
   act.setAttribute('aria-label', `${action === 'add' ? 'Add' : 'Remove'} ${t.title}`);
   act.onclick = () => onAction(t, li);
 
   li.append(img, meta, play, act);
+  if (playingId === t.id) { const eq = document.createElement('span'); eq.className = 'eq'; eq.innerHTML = '<i></i><i></i><i></i>'; eq.setAttribute('aria-hidden', 'true'); li.append(eq); }
   return li;
 }
 
 function renderList(ul, tracks, opts) {
-  ul.replaceChildren(...tracks.map((t) => trackRow(t, opts)));
+  // Only songs that weren't on screen before animate in (one after another), so the list doesn't re-flash on every change
+  const before = new Set([...ul.children].map((li) => li.dataset.tid).filter(Boolean));
+  let n = 0;
+  ul.replaceChildren(...tracks.map((t) => {
+    const li = trackRow(t, opts);
+    if (before.has(t.id)) li.classList.add('still'); else li.style.setProperty('--i', Math.min(n++, 10));
+    return li;
+  }));
 }
 
 function skeleton(ul) {
@@ -139,6 +155,8 @@ function renderPlaylist() {
   renderLists();
   $('empty').hidden = playlist.length > 0;
   $('exportBtn').disabled = playlist.length === 0;
+  $('plSort').disabled = $('plFilter').disabled = playlist.length === 0;
+  applyFilter();
   $('sugSlot').hidden = $('sugBox').hidden = playlist.length === 0;
   updateSuggestionsStickyState();
 }
@@ -215,28 +233,73 @@ async function playIndex(i, dir = 1) {
   for (let k = i; k >= 0 && k < playlist.length; k += dir) if (await startTrack(playlist[k])) return true;
   return false;
 }
+// Shuffle / repeat / volume are remembered in the browser
+const prefs = (() => { try { return JSON.parse(localStorage.getItem('musicbox:player')) || {}; } catch { return {}; } })();
+let shuffleOn = !!prefs.shuffle;
+let repeatMode = ['off', 'all', 'one'].includes(prefs.repeat) ? prefs.repeat : 'off';
+audio.volume = Number.isFinite(prefs.volume) ? Math.min(1, Math.max(0, prefs.volume)) : 1;
+const savePrefs = () => { try { localStorage.setItem('musicbox:player', JSON.stringify({ shuffle: shuffleOn, repeat: repeatMode, volume: audio.volume })); } catch { /* private mode */ } };
+const shuffleTrail = []; // songs already played while shuffling, so "previous" goes back through them
+
+function nextIndex(i) { // the song after i, or -1 when the playlist is over
+  const n = playlist.length;
+  if (shuffleOn && n > 1) { let k; do { k = Math.floor(Math.random() * n); } while (k === i); return k; }
+  if (i + 1 < n) return i + 1;
+  return repeatMode === 'all' ? 0 : -1;
+}
 async function step(dir) {
   const i = queueIndex();
   if (i < 0) return;
   if (dir < 0 && audio.currentTime > 3) { audio.currentTime = 0; return; }
-  if (!(await playIndex(i + dir, dir))) { audio.pause(); playingId = null; repaint(); }
+  let target;
+  if (dir > 0) {
+    target = nextIndex(i);
+    if (shuffleOn && target >= 0) { shuffleTrail.push(i); if (shuffleTrail.length > 50) shuffleTrail.shift(); }
+  } else {
+    target = shuffleOn && shuffleTrail.length ? shuffleTrail.pop() : i > 0 ? i - 1 : repeatMode === 'all' ? playlist.length - 1 : -1;
+    if (target < 0) { audio.currentTime = 0; return; }
+  }
+  if (target < 0 || !(await playIndex(target, dir))) { audio.pause(); playingId = null; repaint(); }
 }
-audio.onended = () => { if (queueIndex() >= 0 && queueIndex() < playlist.length - 1) step(1); else { playingId = null; repaint(); } };
+audio.onended = () => {
+  if (repeatMode === 'one') { audio.currentTime = 0; audio.play().catch(() => { }); return; }
+  if (queueIndex() >= 0 && nextIndex(queueIndex()) >= 0) step(1); else { playingId = null; repaint(); }
+};
+
+function renderPlayerModes() {
+  $('pShuffle').setAttribute('aria-pressed', String(shuffleOn));
+  const rp = $('pRepeat');
+  rp.dataset.mode = repeatMode;
+  rp.setAttribute('aria-pressed', String(repeatMode !== 'off'));
+  rp.title = rp.ariaLabel = repeatMode === 'one' ? 'Repeat this song (R)' : repeatMode === 'all' ? 'Repeat playlist (R)' : 'Repeat (R)';
+  const level = audio.muted ? 0 : audio.volume;
+  $('pVol').value = level;
+  $('pVol').style.setProperty('--p', `${level * 100}%`);
+  $('pMute').classList.toggle('muted', level === 0);
+}
+$('pShuffle').addEventListener('click', () => { shuffleOn = !shuffleOn; shuffleTrail.length = 0; savePrefs(); renderPlayerModes(); });
+$('pRepeat').addEventListener('click', () => { repeatMode = { off: 'all', all: 'one', one: 'off' }[repeatMode]; savePrefs(); renderPlayerModes(); });
+$('pVol').addEventListener('input', (e) => { audio.muted = false; audio.volume = Number(e.target.value); savePrefs(); renderPlayerModes(); });
+$('pMute').addEventListener('click', () => { audio.muted = !audio.muted; renderPlayerModes(); });
+renderPlayerModes();
 
 // ---------- Player bar ----------
 function updatePlayer() {
   document.body.classList.toggle('has-player', !!nowPlaying);
+  document.body.classList.toggle('is-playing', !!playingId);
   $('player').hidden = !nowPlaying;
   updateSuggestionsStickyState();
   if (!nowPlaying) return;
   $('pCover').src = nowPlaying.cover || '';
+  $('player').style.setProperty('--cover', nowPlaying.cover ? `url("${encodeURI(nowPlaying.cover)}")` : 'none');
   $('pTitle').textContent = nowPlaying.title;
   $('pArtist').textContent = nowPlaying.artist;
-  $('pPlay').textContent = playingId === nowPlaying.id ? '❚❚' : '▶';
+  $('pPlay').innerHTML = playingId === nowPlaying.id ? ICON.pause : ICON.play;
   $('pPrev').disabled = $('pNext').disabled = queueIndex() < 0;
 }
-audio.addEventListener('timeupdate', () => { if (audio.duration) $('pSeek').value = audio.currentTime / audio.duration; });
-$('pSeek').addEventListener('input', (e) => { if (audio.duration) audio.currentTime = e.target.value * audio.duration; });
+const setSeekFill = () => $('pSeek').style.setProperty('--p', `${$('pSeek').value * 100}%`);
+audio.addEventListener('timeupdate', () => { if (audio.duration) { $('pSeek').value = audio.currentTime / audio.duration; setSeekFill(); } });
+$('pSeek').addEventListener('input', (e) => { if (audio.duration) audio.currentTime = e.target.value * audio.duration; setSeekFill(); });
 $('pPlay').addEventListener('click', () => nowPlaying && togglePreview(nowPlaying));
 $('pPrev').addEventListener('click', () => step(-1));
 $('pNext').addEventListener('click', () => step(1));
@@ -252,6 +315,8 @@ document.addEventListener('keydown', (e) => {
   if (e.key === ' ') { e.preventDefault(); if (nowPlaying) togglePreview(nowPlaying); else if (playlist.length) playIndex(0, 1); }
   else if (e.key === 'n' || e.key === 'ArrowRight') step(1);
   else if (e.key === 'p' || e.key === 'ArrowLeft') step(-1);
+  else if (e.key === 's') $('pShuffle').click();
+  else if (e.key === 'r') $('pRepeat').click();
   else if (e.key === '/') { e.preventDefault(); $('q').focus(); }
 });
 
@@ -265,7 +330,17 @@ const fmtTotal = (s) => {
 // ---------- Drag to reorder (mouse) ----------
 const plUl = $('playlist');
 let dragEl = null;
+// Where the dragged song should land. A list only cares about the height; the icons grid also needs the side.
+function dropTarget(x, y) {
+  const items = [...plUl.children].filter((li) => li !== dragEl);
+  const grid = plUl.classList.contains('view-icons');
+  return items.find((li) => {
+    const r = li.getBoundingClientRect();
+    return grid ? y < r.top || (y <= r.bottom && x < r.left + r.width / 2) : y < r.top + r.height / 2;
+  });
+}
 plUl.addEventListener('dragstart', (e) => {
+  if (plUl.classList.contains('is-filtering')) return e.preventDefault(); // reordering a filtered list would be confusing
   dragEl = e.target.closest('li.track');
   if (!dragEl) return;
   e.dataTransfer.effectAllowed = 'move';
@@ -275,9 +350,7 @@ plUl.addEventListener('dragstart', (e) => {
 plUl.addEventListener('dragover', (e) => {
   if (!dragEl) return;
   e.preventDefault();
-  const after = [...plUl.children].filter((li) => li !== dragEl)
-    .find((li) => { const r = li.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
-  plUl.insertBefore(dragEl, after || null);
+  plUl.insertBefore(dragEl, dropTarget(e.clientX, e.clientY) || null);
 });
 function commitOrder() {
   if (!dragEl) return;
@@ -289,18 +362,15 @@ function commitOrder() {
 plUl.addEventListener('dragend', commitOrder);
 
 // Touch / pen: press and drag a song's cover (mouse uses the native drag above)
-const moveDragged = (y) => {
-  const after = [...plUl.children].filter((li) => li !== dragEl).find((li) => { const r = li.getBoundingClientRect(); return y < r.top + r.height / 2; });
-  plUl.insertBefore(dragEl, after || null);
-};
+const moveDragged = (x, y) => plUl.insertBefore(dragEl, dropTarget(x, y) || null);
 plUl.addEventListener('pointerdown', (e) => {
-  if (e.pointerType === 'mouse' || !e.target.matches('img')) return;
+  if (e.pointerType === 'mouse' || !e.target.matches('img') || plUl.classList.contains('is-filtering')) return;
   dragEl = e.target.closest('li.track');
   if (!dragEl) return;
   dragEl.classList.add('dragging');
   e.target.setPointerCapture(e.pointerId);
 });
-plUl.addEventListener('pointermove', (e) => { if (dragEl && e.pointerType !== 'mouse') moveDragged(e.clientY); });
+plUl.addEventListener('pointermove', (e) => { if (dragEl && e.pointerType !== 'mouse') moveDragged(e.clientX, e.clientY); });
 ['pointerup', 'pointercancel'].forEach((ev) => plUl.addEventListener(ev, (e) => { if (e.pointerType !== 'mouse') commitOrder(); }));
 
 // ---------- Results & suggestions ----------
@@ -620,6 +690,7 @@ function switchTo(id, saveFirst = true) {
   store.activeId = id;
   playlist = activeList().tracks;
   $('plName').value = activeList().name;
+  $('plFilter').value = '';
   currentSuggestions = []; shownSuggestionIds.clear(); persist();
   renderPlaylist(); renderResults(); loadSuggestions();
 }
@@ -1020,3 +1091,97 @@ async function initCapabilities() {
 // ---------- Start ----------
 $('newRecsBtn').addEventListener('click', () => loadSuggestions({ refresh: true }));
 renderPlaylist(); showTrending(); loadSuggestions(); loadShared(); openSharedFromPath(); initCapabilities();
+
+// ---------- Playlist view: normal / compact lines / icons only ----------
+const VIEWS = ['normal', 'compact', 'icons'];
+function setView(v, remember = true) {
+  if (!VIEWS.includes(v)) v = 'normal';
+  plUl.classList.remove('view-compact', 'view-icons');
+  if (v !== 'normal') plUl.classList.add(`view-${v}`);
+  plUl.querySelectorAll('.open').forEach((li) => li.classList.remove('open'));
+  document.querySelectorAll('.view-btn').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === v)));
+  if (remember) { try { localStorage.setItem('musicbox:view', v); } catch { /* private mode: the view just isn't remembered */ } }
+}
+document.querySelectorAll('.view-btn').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
+let savedView = 'normal';
+try { savedView = localStorage.getItem('musicbox:view') || 'normal'; } catch { /* use the default */ }
+setView(savedView, false);
+
+// Icons view on touch screens: tap a cover to show its info and buttons (tap again to hide)
+plUl.addEventListener('click', (e) => {
+  if (!plUl.classList.contains('view-icons') || e.target.closest('button') || !matchMedia('(hover: none)').matches) return;
+  const li = e.target.closest('li.track');
+  if (!li) return;
+  const wasOpen = li.classList.contains('open');
+  plUl.querySelectorAll('.open').forEach((x) => x.classList.remove('open'));
+  li.classList.toggle('open', !wasOpen);
+});
+
+// ---------- Find in playlist + sort ----------
+function norm(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); } // "Beyoncé" matches "beyonce" (a function, so it exists before the first render)
+function applyFilter() {
+  const ul = $('playlist');
+  const q = norm($('plFilter').value.trim());
+  ul.classList.toggle('is-filtering', !!q);
+  let shown = 0;
+  [...ul.children].forEach((li, i) => {
+    const t = playlist[i];
+    const hit = !q || (t && norm(`${t.title} ${t.artist}`).includes(q));
+    li.classList.toggle('filtered-out', !hit);
+    li.draggable = !q;
+    if (hit) shown++;
+  });
+  $('plNoMatch').hidden = !q || shown > 0 || !playlist.length;
+}
+$('plFilter').addEventListener('input', applyFilter);
+$('plFilter').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.target.value = ''; applyFilter(); e.target.blur(); } });
+
+const cmp = (a, b) => String(a || '').localeCompare(String(b || ''), undefined, { sensitivity: 'base', numeric: true });
+const SORTS = {
+  title: ['title A–Z', (a, b) => cmp(a.title, b.title)],
+  artist: ['artist A–Z', (a, b) => cmp(a.artist, b.artist) || cmp(a.title, b.title)],
+  short: ['shortest first', (a, b) => (a.duration || 0) - (b.duration || 0)],
+  long: ['longest first', (a, b) => (b.duration || 0) - (a.duration || 0)],
+  reverse: ['reversed', null]
+};
+// Rows glide to their new place (FLIP): measure, re-render, then animate from the old spot
+function withFlip(change) {
+  const ul = $('playlist');
+  const before = new Map([...ul.children].map((li) => [li.dataset.tid, li.getBoundingClientRect()]));
+  change();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  [...ul.children].forEach((li) => {
+    const from = before.get(li.dataset.tid), to = li.getBoundingClientRect();
+    if (!from) return;
+    const dx = from.left - to.left, dy = from.top - to.top;
+    if (dx || dy) li.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 550, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+  });
+}
+$('plSort').addEventListener('change', (e) => {
+  const key = e.target.value;
+  e.target.value = ''; // the menu is an action, not a setting
+  const sort = SORTS[key];
+  if (!sort || playlist.length < 2) return;
+  const previous = [...playlist], listId = store.activeId;
+  withFlip(() => { playlist = key === 'reverse' ? [...playlist].reverse() : [...playlist].sort(sort[1]); save(); renderPlaylist(); });
+  toast(`Sorted: ${sort[0]}`, 'Undo', () => {
+    if (store.activeId !== listId) return;
+    withFlip(() => { playlist = previous; save(); renderPlaylist(); });
+  });
+});
+
+// ---------- Install as an app + offline ----------
+let installPrompt = null;
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; $('installBtn').hidden = false; });
+$('installBtn').addEventListener('click', async () => {
+  if (!installPrompt) return;
+  installPrompt.prompt();
+  await installPrompt.userChoice.catch(() => { });
+  installPrompt = null; $('installBtn').hidden = true;
+});
+addEventListener('appinstalled', () => { $('installBtn').hidden = true; });
+addEventListener('offline', () => toast('You’re offline. Your playlists are still here; search and previews need a connection.'));
+addEventListener('online', () => toast('Back online'));
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => { }));
+}
